@@ -149,6 +149,12 @@ which falls back to `panelQuotaCard` if the file fails to load. Usage ›
 Allowances in the window has its own cards and table and doesn't follow
 it. `panel-quota-compact.test.cjs` covers it in both engines, all five
 languages, at 440 and 360px (Axel Burks on Discord).
+On Usage › Overview, a window with an exact amount and limit makes the current
+amount / total its card's primary figure, with the complementary used or left
+amount below it. Table cells show the same exact amount and share directly,
+not only in their tooltip. `quotaWindows` in `app.js` draws the cards and
+`windowCell` in `quotatable.js` the cells; `quota-credits.test.cjs`
+covers both modes and multiple accounts without hover.
 Redrawing the cards preserves their refresh controls and any running turn.
 A read of every card (`loadQuotas`) draws the cards again in one go, as
 their reset countdowns need, but keeps each card's logo node

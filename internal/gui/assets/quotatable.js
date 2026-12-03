@@ -89,8 +89,12 @@ function windowCell(w, name) {
   if (!w) return box;
   const top = el("div", "qt-fig");
   const text = quotaText(w);
-  const bar = share(w) >= 0;
-  top.append(el("span", "qt-n", bar ? quotaFill(w) + "%" : text));
+  const bar = share(w) >= 0, count = bar && quotaCount(w);
+  if (count) {
+    box.classList.add("with-amount");
+    top.classList.add("with-amount");
+    top.append(el("span", "qt-n qt-amount", count), el("span", "qt-share", text.slice(count.length).replace(/^\s*·\s*/, "")));
+  } else top.append(el("span", "qt-n", bar ? quotaFill(w) + "%" : text));
   if (name) top.prepend(el("span", "qt-name", t(name)), " ");
   box.append(top);
   if (bar) {

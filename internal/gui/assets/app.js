@@ -14819,9 +14819,9 @@ function paceLine(w) {
 // quotaCount: a window's own count in amounts (WorkBuddy's credits, #659),
 // "355 / 500 credits" used or left as the share says; else the vendor's text
 const countFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-function quotaCount(w) {
+function quotaCount(w, left = quotaLeft) {
   if (!(w.limit > 0)) return w.display || "";
-  const amount = Math.max(0, w.amount || 0), n = quotaLeft ? Math.max(0, w.limit - amount) : amount;
+  const amount = Math.max(0, w.amount || 0), n = left ? Math.max(0, w.limit - amount) : amount;
   return (countFormat.format(n) + " / " + countFormat.format(w.limit) + (w.unit ? " " + t(w.unit) : "")).trim();
 }
 // familyWindows: an account's per-model windows as one a model family
@@ -18899,22 +18899,6 @@ const isKeyCard = (q) => /\/~keys$/.test(q.provider || "");
 function quotaName(q) {
   return isKeyCard(q) ? t("Gateway keys · {name}", { name: q.name }) : q.name;
 }
-// keyLimitLine: what a gateway key's windows don't say: the length of a
-// cycle of days or hours, the calls made in it, that it is used up, and calls with
-// no known price that leave its spend low.
-function keyLimitLine(sub) {
-  const g = sub.gatewayKey;
-  if (!g?.limited || sub.error) return null;
-  const parts = [];
-  if (g.period === "days" && g.days) parts.push(t(g.days === 1 ? "1-day cycle" : "{n}-day cycle", { n: g.days }));
-  if (g.period === "hours" && g.hours) parts.push(t(g.hours === 1 ? "1-hour cycle" : "{n}-hour cycle", { n: g.hours }));
-  if (g.calls) parts.push(t(g.calls === 1 ? "1 call" : "{n} calls", { n: g.calls }));
-  if (g.spent) parts.push(t("Used up: that computer refuses this key until it resets"));
-  if (g.unpriced && g.costLeft != null) parts.push(t(g.unpriced === 1 ? "{n} call had no known price and is not counted" : "{n} calls had no known price and are not counted", { n: g.unpriced }));
-  if (!parts.length) return null;
-  return el("div", "quota-keyline" + (g.spent ? " spent" : ""), parts.join(" · "));
-}
-
 // quotaWindows: one account's allowance as meters, or why there are none.
 function quotaWindows(sub) {
   const failed = () => {
@@ -18954,11 +18938,19 @@ function quotaWindows(sub) {
     const n = el("button", "quota-n");
     const text = w.historyMissing ? t("No readings in this cycle") : quotaText(w);
     const parts = text.split(" · ");
-    let last = parts.length - 1;
-    while (last > 0 && !parts[last]) last--;
-    for (let i = 0; i <= last; i++) {
-      if (i) n.append(" ");
-      n.append(el("span", "", i < last ? parts[i] + " ·" : parts[i]));
+    const counted = w.limit > 0 && !w.historyMissing && !w.unlimited && !quotaNoShare(w);
+    if (counted) {
+      quota.classList.add("quota-counted");
+      const count = el("span", "quota-count", parts[0]);
+      count.append(el("span", "quota-count-dot", " ·"));
+      n.append(count, " ", el("span", "quota-share", parts.slice(1).join(" · ")));
+    } else {
+      let last = parts.length - 1;
+      while (last > 0 && !parts[last]) last--;
+      for (let i = 0; i <= last; i++) {
+        if (i) n.append(" ");
+        n.append(el("span", "", i < last ? parts[i] + " ·" : parts[i]));
+      }
     }
     n.title = w.historyMissing ? text : text + "\n" + t(quotaLeft ? "Show how much of each window is used" : "Show how much of each window is left");
     n.disabled = !!w.historyMissing;
@@ -18971,6 +18963,7 @@ function quotaWindows(sub) {
     track.append(fill);
     quota.append(labels);
     if (!w.unlimited && !quotaNoShare(w)) quota.append(track);
+    if (counted) quota.append(el("div", "quota-count-alt", t(quotaLeft ? "{n} used" : "{n} left", { n: quotaCount(w, !quotaLeft) })));
     // when it starts again, on the clock and how long until then
     let r = null;
     if (w.resetsAt) {
@@ -19025,16 +19018,6 @@ function quotaWindows(sub) {
   return windows;
 }
 
-// computerOpts are the Computer filter's choices: this computer, the others
-// together, and each other one, as sync shares their usage (#542); none
-// while no other computer's is here.
-function computerOpts(cs) {
-  if (!cs?.length) return [];
-  const others = cs.filter((c) => c.id !== "this");
-  return [{ v: "this", name: t("This computer"), note: "" },
-    ...(others.length > 1 ? [{ v: "others", name: t("Other computers"), note: "" }] : []),
-    ...others.map((c) => ({ v: c.id, name: c.name || c.id, note: "" }))];
-}
 // one formatter a language: toLocaleString makes one a call (~1 s of 40)
 let ledFmt, ledFmtLang;
 const ledNum = (n) => { const l = intlLang(); return typeof (n ||= 0) != "number" ? n.toLocaleString(l)
